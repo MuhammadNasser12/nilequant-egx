@@ -1,4 +1,5 @@
 import base64
+import html
 import json
 import os
 from datetime import datetime
@@ -13,13 +14,13 @@ import yfinance as yf
 from plotly.subplots import make_subplots
 
 # ---------------------------------------------------------------------------
-# 1. Page Configuration & Helpers
+# 1. Page Configuration
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="NILEQUANT | EGX & Gold Terminal",
-    page_icon="📊",
+    page_title="NILEQUANT",
+    page_icon="◆",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed",
 )
 
 CAIRO_TZ = ZoneInfo("Africa/Cairo")
@@ -28,11 +29,10 @@ TV_COLUMNS = [
     "name", "description", "sector", "type",
     "close", "change", "open", "high", "low", "volume",
     "Value.Traded", "RSI", "MACD.macd", "MACD.signal",
-    "SMA20", "SMA50", "ATR", "Recommend.All"
+    "SMA20", "SMA50", "ATR", "Recommend.All",
 ]
 
 WATCHLIST_FILE = "watchlist.json"
-FUNDS_FILE = "funds.json"
 
 FALLBACK_EGX_STOCKS = {
     "COMI.CA": ("Commercial International Bank (CIB)", "Finance"),
@@ -76,163 +76,409 @@ def get_cloud_secret(key: str, default: str = "") -> str:
 GITHUB_TOKEN = get_cloud_secret("GITHUB_TOKEN")
 GITHUB_REPO = get_cloud_secret("GITHUB_REPO", "MuhammadNasser12/nilequant-egx")
 
-
 # ---------------------------------------------------------------------------
-# 2. Modern Dark Fintech CSS
+# 2. Modern Obsidian Fintech CSS (Linear / Vercel / TradingView Inspired)
 # ---------------------------------------------------------------------------
-st.markdown("""
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+st.markdown(
+    """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
-    html, body, [class*="css"] {
-        font-family: 'Inter', 'Cairo', sans-serif;
-        background-color: #070B14;
-        color: #E2E8F0;
-    }
+:root {
+    --bg: #09090B;
+    --surface: #111114;
+    --surface-hover: #18181B;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text: #FAFAFA;
+    --muted: #A1A1AA;
+    --dim: #71717A;
+    --green: #10B981;
+    --red: #F43F5E;
+    --amber: #F59E0B;
+    --blue: #3B82F6;
+}
 
-    #MainMenu, footer { visibility: hidden; }
-    header { background: transparent !important; }
+html, body, [class*="css"] {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+}
 
-    .hero-banner {
-        background: linear-gradient(135deg, rgba(15, 23, 42, 0.96) 0%, rgba(30, 41, 59, 0.85) 100%);
-        border: 1px solid rgba(59, 130, 246, 0.25);
-        border-left: 4px solid #3B82F6;
-        border-radius: 12px;
-        padding: 18px 24px;
-        margin-bottom: 18px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 12px;
-        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
-    }
-    .brand-title {
-        font-size: 1.55rem;
-        font-weight: 700;
-        letter-spacing: 1.4px;
-        color: #F8FAFC;
-        margin: 0;
-    }
-    .brand-accent { color: #3B82F6; }
-    .brand-sub {
-        font-size: 0.82rem;
-        color: #94A3B8;
-        margin-top: 2px;
-    }
-    .status-pill {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 0.74rem;
-        padding: 6px 12px;
-        border-radius: 999px;
-        border: 1px solid rgba(16, 185, 129, 0.35);
-        background: rgba(16, 185, 129, 0.12);
-        color: #34D399;
-        letter-spacing: 0.4px;
-    }
-    .status-pill.closed {
-        border-color: rgba(148, 163, 184, 0.35);
-        background: rgba(148, 163, 184, 0.1);
-        color: #CBD5E1;
-    }
+.stApp {
+    background:
+        radial-gradient(900px 420px at 85% -12%, rgba(59, 130, 246, 0.09), transparent 60%),
+        radial-gradient(700px 380px at 10% -10%, rgba(16, 185, 129, 0.06), transparent 55%),
+        var(--bg);
+}
 
-    div[data-testid="stMetric"] {
-        background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.72) 100%);
-        border: 1px solid rgba(148, 163, 184, 0.14);
-        border-top: 2px solid #3B82F6;
-        border-radius: 10px;
-        padding: 14px 16px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-    }
-    div[data-testid="stMetricLabel"] {
-        font-size: 0.74rem !important;
-        text-transform: uppercase;
-        letter-spacing: 0.7px;
-        color: #94A3B8 !important;
-    }
-    div[data-testid="stMetricValue"] {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 1.38rem !important;
-        font-weight: 700;
-        color: #F8FAFC !important;
-    }
+/* Strip clutter & default Streamlit chrome */
+#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"],
+[data-testid="collapsedControl"], section[data-testid="stSidebar"] {
+    display: none !important;
+}
+header[data-testid="stHeader"] {
+    background: transparent !important;
+    height: 0px !important;
+}
+.block-container {
+    padding-top: 1.5rem !important;
+    padding-bottom: 2.5rem !important;
+    max-width: 1260px !important;
+}
 
-    .glass-card {
-        background: rgba(15, 23, 42, 0.78);
-        border: 1px solid rgba(148, 163, 184, 0.15);
-        border-radius: 10px;
-        padding: 14px 18px;
-        margin-bottom: 12px;
-    }
-    .signal-row {
-        background: rgba(15, 23, 42, 0.8);
-        border: 1px solid rgba(148, 163, 184, 0.14);
-        border-radius: 8px;
-        padding: 10px 14px;
-        margin-bottom: 8px;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font-size: 0.88rem;
-    }
-    .pill {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 0.7rem;
-        font-weight: 700;
-        padding: 3px 9px;
-        border-radius: 999px;
-        min-width: 78px;
-        text-align: center;
-    }
-    .pill-bull {
-        background: rgba(16, 185, 129, 0.15);
-        color: #34D399;
-        border: 1px solid rgba(16, 185, 129, 0.35);
-    }
-    .pill-bear {
-        background: rgba(239, 68, 68, 0.15);
-        color: #F87171;
-        border: 1px solid rgba(239, 68, 68, 0.35);
-    }
-    .pill-neut {
-        background: rgba(148, 163, 184, 0.14);
-        color: #CBD5E1;
-        border: 1px solid rgba(148, 163, 184, 0.3);
-    }
+/* Minimal top navigation bar */
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+}
+.brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+.brand-name {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #FAFAFA;
+}
+.brand-dot {
+    color: var(--blue);
+}
+.brand-sub {
+    font-size: 0.72rem;
+    color: var(--dim);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.71rem;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 11px;
+    white-space: nowrap;
+}
+.dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.dot-live {
+    background: var(--green);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
+.dot-closed {
+    background: #71717A;
+}
 
-    .verdict-box {
-        border-radius: 10px;
-        padding: 14px 18px;
-        margin: 12px 0;
-        font-size: 0.92rem;
-    }
-    .verdict-buy {
-        background: rgba(16, 185, 129, 0.1);
-        border: 1px solid rgba(16, 185, 129, 0.4);
-        border-left: 4px solid #10B981;
-    }
-    .verdict-warn {
-        background: rgba(245, 158, 11, 0.1);
-        border: 1px solid rgba(245, 158, 11, 0.4);
-        border-left: 4px solid #F59E0B;
-    }
-    .verdict-sell {
-        background: rgba(239, 68, 68, 0.1);
-        border: 1px solid rgba(239, 68, 68, 0.4);
-        border-left: 4px solid #EF4444;
-    }
+/* Modern Segmented Pill Tabs */
+div[data-baseweb="tab-list"] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px;
+    gap: 4px;
+    width: fit-content;
+    margin-bottom: 16px;
+}
+button[data-baseweb="tab"] {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 7px !important;
+    padding: 7px 18px !important;
+    height: auto !important;
+    color: var(--muted) !important;
+    font-size: 0.84rem !important;
+    font-weight: 500 !important;
+    transition: all 0.15s ease;
+}
+button[data-baseweb="tab"]:hover {
+    color: var(--text) !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+}
+button[data-baseweb="tab"][aria-selected="true"] {
+    background: #27272A !important;
+    color: #FAFAFA !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+div[data-baseweb="tab-highlight"],
+div[data-baseweb="tab-border"] {
+    display: none !important;
+}
 
-    button[data-baseweb="tab"] {
-        font-weight: 600 !important;
-        padding: 10px 18px !important;
+/* KPI Strip Cards */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.kpi-grid-5 {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+@media (max-width: 900px) {
+    .kpi-grid, .kpi-grid-5 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
+.kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    transition: border-color 0.15s ease;
+}
+.kpi-card:hover {
+    border-color: var(--border-strong);
+}
+.kpi-label {
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 6px;
+}
+.kpi-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.32rem;
+    font-weight: 600;
+    color: #FAFAFA;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+.kpi-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.73rem;
+    margin-top: 5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+.pos { color: var(--green) !important; }
+.neg { color: var(--red) !important; }
+.amb { color: var(--amber) !important; }
+.blu { color: #60A5FA !important; }
 
-    section[data-testid="stSidebar"] {
-        background-color: #0B1120;
-        border-right: 1px solid rgba(148, 163, 184, 0.14);
+/* Watchlist Bento Cards */
+.wl-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 10px;
+    display: grid;
+    grid-template-columns: 2.2fr 1.15fr 1.05fr 1.75fr;
+    gap: 16px;
+    align-items: center;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+.wl-card:hover {
+    border-color: var(--border-strong);
+    background: #141418;
+}
+@media (max-width: 860px) {
+    .wl-card {
+        grid-template-columns: 1fr 1fr;
     }
-    </style>
-""", unsafe_allow_html=True)
+}
+.wl-ticker {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #FAFAFA;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.wl-company {
+    font-size: 0.78rem;
+    color: var(--dim);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.wl-price {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.06rem;
+    font-weight: 600;
+    color: #FAFAFA;
+    font-variant-numeric: tabular-nums;
+}
+.wl-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.73rem;
+    color: var(--muted);
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Badges & Pills */
+.badge {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+}
+.b-buy {
+    background: rgba(16, 185, 129, 0.13);
+    color: #34D399;
+    border: 1px solid rgba(16, 185, 129, 0.28);
+}
+.b-sell {
+    background: rgba(244, 63, 94, 0.13);
+    color: #FB7185;
+    border: 1px solid rgba(244, 63, 94, 0.28);
+}
+.b-warn {
+    background: rgba(245, 158, 11, 0.13);
+    color: #FBBF24;
+    border: 1px solid rgba(245, 158, 11, 0.28);
+}
+.b-neut {
+    background: rgba(161, 161, 170, 0.1);
+    color: #A1A1AA;
+    border: 1px solid rgba(161, 161, 170, 0.2);
+}
+
+/* Progress Track */
+.prog-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+}
+.prog-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+}
+.prog-fill {
+    height: 100%;
+    border-radius: 999px;
+}
+
+/* Signal attribution chips */
+.chip-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 14px 0;
+}
+.factor-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 11px;
+    font-size: 0.78rem;
+    color: #D4D4D8;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Gold Verdict Strip */
+.verdict-strip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.verdict-text {
+    font-size: 0.84rem;
+    color: #D4D4D8;
+}
+
+/* Subtle inputs & buttons */
+.stButton > button, .stPopover > button, .stDownloadButton > button {
+    border-radius: 8px !important;
+    font-size: 0.82rem !important;
+    font-weight: 500 !important;
+    border: 1px solid var(--border) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    transition: all 0.15s ease;
+}
+.stButton > button:hover, .stPopover > button:hover, .stDownloadButton > button:hover {
+    border-color: var(--border-strong) !important;
+    background: var(--surface-hover) !important;
+}
+.stButton > button[kind="primary"] {
+    background: #FAFAFA !important;
+    color: #09090B !important;
+    border: none !important;
+    font-weight: 600 !important;
+}
+.stButton > button[kind="primary"]:hover {
+    background: #E4E4E7 !important;
+}
+input, textarea {
+    background-color: var(--surface) !important;
+    border-color: var(--border) !important;
+    border-radius: 8px !important;
+    color: var(--text) !important;
+    font-size: 0.84rem !important;
+}
+div[data-baseweb="select"] > div {
+    background-color: var(--surface) !important;
+    border-color: var(--border) !important;
+    border-radius: 8px !important;
+    font-size: 0.84rem !important;
+}
+[data-testid="stDataFrame"] {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+.empty-state {
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: 12px;
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+.section-note {
+    font-size: 0.76rem;
+    color: var(--dim);
+    margin: 2px 0 10px 0;
+}
+</style>
+""",
+    unsafe_allow_html=True,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -254,7 +500,7 @@ def normalize_watchlist(raw) -> list:
                     "target_price": 0.0,
                     "stop_loss": 0.0,
                     "buffer_pct": 2.0,
-                    "alert_enabled": True
+                    "alert_enabled": True,
                 })
         elif isinstance(entry, dict) and entry.get("ticker"):
             t = str(entry["ticker"]).strip().upper()
@@ -266,7 +512,7 @@ def normalize_watchlist(raw) -> list:
                 "target_price": float(entry.get("target_price") or 0.0),
                 "stop_loss": float(entry.get("stop_loss") or 0.0),
                 "buffer_pct": float(entry.get("buffer_pct") if entry.get("buffer_pct") is not None else 2.0),
-                "alert_enabled": bool(entry.get("alert_enabled", True))
+                "alert_enabled": bool(entry.get("alert_enabled", True)),
             })
     return items
 
@@ -283,90 +529,41 @@ def load_watchlist() -> list:
 
 def save_watchlist_local(items: list):
     with open(WATCHLIST_FILE, "w", encoding="utf-8") as f:
-        json.dump(items, f, ensure_ascii=False, indent=2)
+        json.dump(items, f, indent=2)
 
 
 def sync_watchlist_to_github(items: list):
     if not GITHUB_TOKEN:
-        return False, "لم يتم إضافة GITHUB_TOKEN في Secrets بعد — يمكنك استخدام زر Download/Copy بالأسفل."
+        return False, "GITHUB_TOKEN is not configured in Streamlit Secrets. Download watchlist.json instead."
     url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{WATCHLIST_FILE}"
     headers = {
         "Authorization": f"Bearer {GITHUB_TOKEN}",
         "Accept": "application/vnd.github+json",
-        "User-Agent": "nilequant-terminal"
+        "User-Agent": "nilequant-terminal",
     }
     try:
         sha = None
         get_resp = requests.get(url, headers=headers, timeout=8)
         if get_resp.status_code == 200:
             sha = get_resp.json().get("sha")
-        encoded = base64.b64encode(json.dumps(items, ensure_ascii=False, indent=2).encode("utf-8")).decode("utf-8")
+        encoded = base64.b64encode(json.dumps(items, indent=2).encode("utf-8")).decode("utf-8")
         body = {
-            "message": "Update watchlist & price targets from NILEQUANT UI",
+            "message": "Update watchlist targets from NILEQUANT",
             "content": encoded,
-            "branch": "main"
+            "branch": "main",
         }
         if sha:
             body["sha"] = sha
         put_resp = requests.put(url, headers=headers, json=body, timeout=10)
         if put_resp.status_code in (200, 201):
-            return True, "تم حفظ التعديلات ومزامنتها مع GitHub بنجاح — رادار الإيميلات سيستخدمها فوراً."
-        return False, f"GitHub API ({put_resp.status_code}): {put_resp.text[:160]}"
+            return True, "Synced to GitHub. Cloud radar will pick up these targets automatically."
+        return False, f"GitHub API error ({put_resp.status_code})."
     except Exception as exc:
-        return False, f"خطأ أثناء المزامنة: {exc}"
-
-
-DEFAULT_FUNDS = [
-    {
-        "name": "ثاندر كلاودز — نقدي يومي (مثال قابل للتعديل)",
-        "category": "Money Market",
-        "invested_egp": 10000.0,
-        "nav": 0.0,
-        "annual_yield_pct": 20.0
-    },
-    {
-        "name": "AZ-Savings / أزيموت ادخار (مثال قابل للتعديل)",
-        "category": "Fixed Income",
-        "invested_egp": 0.0,
-        "nav": 0.0,
-        "annual_yield_pct": 21.0
-    },
-    {
-        "name": "صندوق ذهب AZ-Gold (مثال قابل للتعديل)",
-        "category": "Gold Fund",
-        "invested_egp": 0.0,
-        "nav": 0.0,
-        "annual_yield_pct": 0.0
-    },
-    {
-        "name": "صندوق أصول / CIB (مثال قابل للتعديل)",
-        "category": "Money Market",
-        "invested_egp": 0.0,
-        "nav": 0.0,
-        "annual_yield_pct": 20.0
-    }
-]
-
-
-def load_funds() -> list:
-    if os.path.exists(FUNDS_FILE):
-        try:
-            with open(FUNDS_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, list) and data:
-                    return data
-        except Exception:
-            pass
-    return [dict(x) for x in DEFAULT_FUNDS]
-
-
-def save_funds(funds: list):
-    with open(FUNDS_FILE, "w", encoding="utf-8") as f:
-        json.dump(funds, f, ensure_ascii=False, indent=2)
+        return False, f"Sync failed: {exc}"
 
 
 # ---------------------------------------------------------------------------
-# 4. Data Engine (All EGX Equities via TradingView + Yahoo Historical/Gold)
+# 4. Data Engine (TradingView Egypt Live + Yahoo History / Gold / FX)
 # ---------------------------------------------------------------------------
 def is_egx_market_open(now_cairo: datetime) -> bool:
     if now_cairo.weekday() not in (6, 0, 1, 2, 3):
@@ -403,11 +600,11 @@ def score_tv_row(close: float, rsi, sma20, sma50, macd, macd_sig):
 
     if score >= 3:
         return "STRONG BUY", score
-    elif score >= 1:
+    if score >= 1:
         return "ACCUMULATE", score
-    elif score == 0:
-        return "HOLD / NEUTRAL", score
-    elif score >= -2:
+    if score == 0:
+        return "HOLD", score
+    if score >= -2:
         return "REDUCE", score
     return "STRONG SELL", score
 
@@ -420,12 +617,12 @@ def fetch_all_egx_quotes() -> tuple[dict, bool]:
         "symbols": {"query": {"types": []}, "tickers": []},
         "columns": TV_COLUMNS,
         "sort": {"sortBy": "Value.Traded", "sortOrder": "desc"},
-        "range": [0, 350]
+        "range": [0, 350],
     }
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
     }
     try:
         resp = requests.post(TV_SCAN_URL, json=payload, headers=headers, timeout=8)
@@ -435,6 +632,9 @@ def fetch_all_egx_quotes() -> tuple[dict, bool]:
         for row in result.get("data", []):
             d = row.get("d", [])
             if len(d) < len(TV_COLUMNS) or not d[0] or d[4] is None:
+                continue
+            item_type = str(d[3] or "stock").lower()
+            if item_type in ("fund", "etf"):
                 continue
             name = str(d[0]).upper()
             ticker = f"{name}.CA"
@@ -452,7 +652,6 @@ def fetch_all_egx_quotes() -> tuple[dict, bool]:
                 "code": name,
                 "company": str(d[1] or name),
                 "sector": str(d[2] or "Other"),
-                "type": str(d[3] or "stock").lower(),
                 "close": close,
                 "change": float(d[5]) if d[5] is not None else 0.0,
                 "open": float(d[6]) if d[6] is not None else close,
@@ -466,7 +665,6 @@ def fetch_all_egx_quotes() -> tuple[dict, bool]:
                 "score": score,
                 "stop_loss": round(close - 1.5 * atr, 2),
                 "target_price": round(close + 3.0 * atr, 2),
-                "tv_recommend": float(d[17]) if d[17] is not None else np.nan,
             }
         if quotes:
             return quotes, True
@@ -486,8 +684,7 @@ def fetch_history_with_live(ticker: str, period: str = "6mo", tv_quote: dict = N
         df = df.dropna().copy()
         df.index = pd.to_datetime(df.index).tz_localize(None)
 
-        now_cairo = datetime.now(CAIRO_TZ)
-        today_date = now_cairo.date()
+        today_date = datetime.now(CAIRO_TZ).date()
         live_close = live_open = live_high = live_low = None
 
         if tv_quote:
@@ -524,7 +721,7 @@ def fetch_history_with_live(ticker: str, period: str = "6mo", tv_quote: dict = N
             elif df.index[-1].date() < today_date:
                 row = pd.DataFrame(
                     {"Open": [live_open], "High": [live_high], "Low": [live_low], "Close": [live_close], "Volume": [0.0]},
-                    index=[pd.Timestamp(today_date)]
+                    index=[pd.Timestamp(today_date)],
                 )
                 df = pd.concat([df, row])
         return df
@@ -561,7 +758,7 @@ def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
 
 def generate_detailed_signal(df: pd.DataFrame):
     if df is None or len(df) < 50:
-        return "INSUFFICIENT DATA", 0, [], 0.0, 0.0
+        return "N/A", 0, [], 0.0, 0.0
     latest = df.iloc[-1]
     prev = df.iloc[-2]
     score = 0
@@ -580,50 +777,50 @@ def generate_detailed_signal(df: pd.DataFrame):
 
     if rsi < 30:
         score += 2
-        reasons.append(("BULLISH", f"مؤشر RSI-14 في تشبع بيعي عميق ({rsi:.1f}) — احتمالية ارتداد صاعد مرتفعة."))
+        reasons.append(("BULLISH", f"RSI oversold ({rsi:.1f})"))
     elif rsi < 45 and rsi > prev_rsi:
         score += 1
-        reasons.append(("BULLISH", f"مؤشر RSI-14 يرتد صعوداً من منطقة منخفضة ({rsi:.1f})."))
+        reasons.append(("BULLISH", f"RSI recovering ({rsi:.1f})"))
     elif rsi > 70:
         score -= 2
-        reasons.append(("BEARISH", f"مؤشر RSI-14 في تشبع شرائي ({rsi:.1f}) — احذر من جني الأرباح."))
+        reasons.append(("BEARISH", f"RSI overbought ({rsi:.1f})"))
     else:
-        reasons.append(("NEUTRAL", f"مؤشر RSI-14 في منطقة متوازنة ({rsi:.1f})."))
+        reasons.append(("NEUTRAL", f"RSI neutral ({rsi:.1f})"))
 
     if close > sma20 and sma20 > sma50:
         score += 2
-        reasons.append(("BULLISH", "السعر أعلى متوسطي SMA-20 و SMA-50 (اتجاه صاعد مؤكد)."))
+        reasons.append(("BULLISH", "Price > SMA20 > SMA50"))
     elif close > sma20:
         score += 1
-        reasons.append(("BULLISH", "السعر أعلى متوسط 20 يوم (دعم قصير الأجل إيجابي)."))
+        reasons.append(("BULLISH", "Price above SMA20"))
     elif close < sma20 and sma20 < sma50:
         score -= 2
-        reasons.append(("BEARISH", "السعر أسفل متوسطي SMA-20 و SMA-50 (ضغط هبوطي مستمر)."))
+        reasons.append(("BEARISH", "Price < SMA20 < SMA50"))
 
     if macd > sig and prev_macd <= prev_sig:
         score += 2
-        reasons.append(("BULLISH", "تقاطع MACD صعوداً أعلى خط الإشارة (زخم شرائي جديد)."))
+        reasons.append(("BULLISH", "MACD bullish crossover"))
     elif macd > sig:
         score += 1
-        reasons.append(("BULLISH", "مؤشر MACD يتحرك في المنطقة الإيجابية أعلى خط الإشارة."))
+        reasons.append(("BULLISH", "MACD above signal"))
     elif macd < sig and prev_macd >= prev_sig:
         score -= 2
-        reasons.append(("BEARISH", "تقاطع MACD هبوطاً أسفل خط الإشارة (كسر زخم سلبي)."))
+        reasons.append(("BEARISH", "MACD bearish crossover"))
     else:
         score -= 1
-        reasons.append(("BEARISH", "مؤشر MACD ما زال سلبياً أسفل خط الإشارة."))
+        reasons.append(("BEARISH", "MACD below signal"))
 
     if pd.notna(latest["BB_Lower"]) and close <= float(latest["BB_Lower"]):
-        reasons.append(("BULLISH", "السعر يلامس الحد السفلي لبولينجر باند (فرصة ارتداد فني)."))
+        reasons.append(("BULLISH", "Testing lower Bollinger band"))
     elif pd.notna(latest["BB_Upper"]) and close >= float(latest["BB_Upper"]):
-        reasons.append(("BEARISH", "السعر يلامس الحد العلوي لبولينجر باند (مقاومة قصيرة الأجل)."))
+        reasons.append(("BEARISH", "Testing upper Bollinger band"))
 
     if score >= 3:
         decision = "STRONG BUY"
     elif score >= 1:
         decision = "ACCUMULATE"
     elif score == 0:
-        decision = "HOLD / NEUTRAL"
+        decision = "HOLD"
     elif score >= -2:
         decision = "REDUCE"
     else:
@@ -647,18 +844,26 @@ def fetch_fx_usdegp():
     return 50.0, None, False
 
 
+def signal_badge_class(sig: str) -> str:
+    if sig in ("STRONG BUY", "ACCUMULATE"):
+        return "b-buy"
+    if sig in ("STRONG SELL", "REDUCE"):
+        return "b-sell"
+    return "b-neut"
+
+
 def style_market_table(df: pd.DataFrame):
     def color_sig(val):
         if val == "STRONG BUY":
-            return "background-color: rgba(16,185,129,0.22); color: #34D399; font-weight: 700;"
+            return "color: #34D399; font-weight: 700;"
         if val == "ACCUMULATE":
-            return "background-color: rgba(16,185,129,0.10); color: #6EE7B7; font-weight: 600;"
-        if val == "HOLD / NEUTRAL":
-            return "color: #94A3B8;"
+            return "color: #6EE7B7; font-weight: 600;"
+        if val == "HOLD":
+            return "color: #A1A1AA;"
         if val == "REDUCE":
-            return "background-color: rgba(239,68,68,0.10); color: #FCA5A5; font-weight: 600;"
+            return "color: #FDA4AF; font-weight: 600;"
         if val == "STRONG SELL":
-            return "background-color: rgba(239,68,68,0.22); color: #F87171; font-weight: 700;"
+            return "color: #FB7185; font-weight: 700;"
         return ""
 
     def color_chg(val):
@@ -666,156 +871,210 @@ def style_market_table(df: pd.DataFrame):
             if val > 0:
                 return "color: #34D399; font-weight: 600;"
             if val < 0:
-                return "color: #F87171; font-weight: 600;"
-        return "color: #94A3B8;"
+                return "color: #FB7185; font-weight: 600;"
+        return "color: #A1A1AA;"
 
-    return (
-        df.style
-        .map(color_sig, subset=["Signal"])
-        .map(color_chg, subset=["Daily %"])
-        .format({
-            "Price (EGP)": "{:.2f}",
-            "Daily %": "{:+.2f}%",
-            "RSI (14)": "{:.1f}",
-            "Stop Loss": "{:.2f}",
-            "ATR Target": "{:.2f}",
-            "Turnover (M EGP)": "{:,.2f}"
-        }, na_rep="—")
+    return df.style.map(color_sig, subset=["Signal"]).map(color_chg, subset=["Change %"])
+
+
+def build_candlestick_fig(plot_df: pd.DataFrame, title: str, up_color: str = "#10B981", show_bb: bool = True) -> go.Figure:
+    fig = make_subplots(
+        rows=2,
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.05,
+        row_heights=[0.74, 0.26],
     )
+    fig.add_trace(
+        go.Candlestick(
+            x=plot_df.index,
+            open=plot_df["Open"],
+            high=plot_df["High"],
+            low=plot_df["Low"],
+            close=plot_df["Close"],
+            name="Price",
+            increasing_line_color=up_color,
+            increasing_fillcolor=up_color,
+            decreasing_line_color="#F43F5E",
+            decreasing_fillcolor="#F43F5E",
+            line_width=1,
+        ),
+        row=1,
+        col=1,
+    )
+    if show_bb and "BB_Upper" in plot_df.columns:
+        fig.add_trace(
+            go.Scatter(
+                x=plot_df.index, y=plot_df["BB_Upper"],
+                line=dict(color="rgba(161,161,170,0.22)", width=1),
+                name="BB Upper", showlegend=False, hoverinfo="skip",
+            ),
+            row=1, col=1,
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=plot_df.index, y=plot_df["BB_Lower"],
+                line=dict(color="rgba(161,161,170,0.22)", width=1),
+                fill="tonexty", fillcolor="rgba(255,255,255,0.025)",
+                name="BB Lower", showlegend=False, hoverinfo="skip",
+            ),
+            row=1, col=1,
+        )
+    fig.add_trace(
+        go.Scatter(x=plot_df.index, y=plot_df["SMA20"], line=dict(color="#3B82F6", width=1.4), name="SMA 20"),
+        row=1, col=1,
+    )
+    fig.add_trace(
+        go.Scatter(x=plot_df.index, y=plot_df["SMA50"], line=dict(color="#F59E0B", width=1.4), name="SMA 50"),
+        row=1, col=1,
+    )
+    fig.add_trace(
+        go.Scatter(x=plot_df.index, y=plot_df["RSI"], line=dict(color="#60A5FA", width=1.5), name="RSI 14"),
+        row=2, col=1,
+    )
+    fig.add_hline(y=70, line_dash="dot", line_color="rgba(244,63,94,0.5)", row=2, col=1)
+    fig.add_hline(y=30, line_dash="dot", line_color="rgba(16,185,129,0.5)", row=2, col=1)
+
+    fig.update_layout(
+        height=540,
+        title=dict(text=title, font=dict(size=13, color="#A1A1AA"), x=0.01, y=0.98),
+        paper_bgcolor="#111114",
+        plot_bgcolor="#111114",
+        font=dict(family="JetBrains Mono, Inter, sans-serif", color="#71717A", size=11),
+        xaxis_rangeslider_visible=False,
+        margin=dict(l=14, r=14, t=40, b=14),
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=11, color="#A1A1AA")),
+    )
+    fig.update_xaxes(gridcolor="rgba(255,255,255,0.04)", zeroline=False, showline=False)
+    fig.update_yaxes(gridcolor="rgba(255,255,255,0.04)", zeroline=False, showline=False, side="right")
+    fig.update_yaxes(range=[0, 100], row=2, col=1)
+    return fig
+
+
+def render_kpis(items: list, cols: int = 4):
+    cls = "kpi-grid-5" if cols == 5 else "kpi-grid"
+    cards = []
+    for label, val, sub, sub_cls in items:
+        sub_html = f'<div class="kpi-sub {sub_cls}">{html.escape(str(sub))}</div>' if sub else ""
+        cards.append(
+            f'<div class="kpi-card">'
+            f'<div class="kpi-label">{html.escape(str(label))}</div>'
+            f'<div class="kpi-value">{html.escape(str(val))}</div>'
+            f'{sub_html}'
+            f'</div>'
+        )
+    st.markdown(f'<div class="{cls}">{"".join(cards)}</div>', unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
-# 5. Session State Initialization
+# 5. State Initialization & Market Feed
 # ---------------------------------------------------------------------------
 if "watchlist_items" not in st.session_state:
     st.session_state["watchlist_items"] = load_watchlist()
-if "funds_items" not in st.session_state:
-    st.session_state["funds_items"] = load_funds()
 
-# ---------------------------------------------------------------------------
-# 6. Sidebar
-# ---------------------------------------------------------------------------
-st.sidebar.markdown("### NILEQUANT CONTROLS")
-if st.sidebar.button("Force Refresh Live Feed", use_container_width=True):
-    st.cache_data.clear()
-    st.rerun()
-
-auto_refresh = st.sidebar.checkbox("Auto-Refresh Market Feed (2m)", value=True)
-refresh_sec = 120 if auto_refresh else None
-
-st.sidebar.divider()
-st.sidebar.markdown("### CLOUD RADAR STATUS")
-if GITHUB_TOKEN:
-    st.sidebar.success("GitHub Auto-Sync: Connected")
-else:
-    st.sidebar.info("GitHub Auto-Sync: Manual JSON\n\n(أضف `GITHUB_TOKEN` في Streamlit Secrets للمزامنة بضغطة واحدة)")
-
-st.sidebar.markdown(
-    "<div style='font-size:0.76rem; color:#94A3B8; line-height:1.6;'>"
-    "• Radar Schedule: Hourly (10:00–14:35 EET)<br>"
-    "• Alerts: Target Price + Buy Signals + Gold<br>"
-    "• Cooldown: 1 Hour per Alert"
-    "</div>",
-    unsafe_allow_html=True
-)
-
-# ---------------------------------------------------------------------------
-# 7. Load Core Market Feed Once per Run
-# ---------------------------------------------------------------------------
 tv_quotes, tv_live_ok = fetch_all_egx_quotes()
 
 if tv_quotes:
-    all_equity_meta = {
-        t: (q["company"], q["sector"], q["type"]) for t, q in tv_quotes.items()
-    }
+    all_equity_meta = {t: (q["company"], q["sector"]) for t, q in tv_quotes.items()}
 else:
-    all_equity_meta = {
-        t: (name, sec, "stock") for t, (name, sec) in FALLBACK_EGX_STOCKS.items()
-    }
+    all_equity_meta = dict(FALLBACK_EGX_STOCKS)
 
 all_ticker_options = sorted(
     all_equity_meta.keys(),
-    key=lambda t: -(tv_quotes[t]["value_traded"] if t in tv_quotes else 0.0)
+    key=lambda t: -(tv_quotes[t]["value_traded"] if t in tv_quotes else 0.0),
 )
 
 # ---------------------------------------------------------------------------
-# 8. Header Banner & Auto-Refreshing Live Market Fragment
+# 6. Minimal Top Header Bar
 # ---------------------------------------------------------------------------
-def render_header():
-    now_cairo = datetime.now(CAIRO_TZ)
-    is_open = is_egx_market_open(now_cairo)
-    pill_class = "status-pill" if is_open else "status-pill closed"
-    status_txt = "EGX OPEN · LIVE" if is_open else "EGX CLOSED · EOD"
-    source_txt = f"{len(tv_quotes)} EGX TICKERS" if tv_live_ok else "FALLBACK MODE"
-    st.markdown(f"""
-        <div class="hero-banner">
-            <div>
-                <p class="brand-title">NILE<span class="brand-accent">QUANT</span></p>
-                <div class="brand-sub">Egyptian Exchange Screener · Target Alerts · Egypt Gold Radar · Mutual Funds</div>
-            </div>
-            <div class="{pill_class}">{status_txt} &nbsp;|&nbsp; {source_txt} &nbsp;|&nbsp; {now_cairo.strftime('%H:%M:%S %Z')}</div>
-        </div>
-    """, unsafe_allow_html=True)
+now_cairo = datetime.now(CAIRO_TZ)
+is_open = is_egx_market_open(now_cairo)
+dot_cls = "dot-live" if is_open else "dot-closed"
+status_label = "LIVE" if is_open else "CLOSED"
+feed_label = f"{len(tv_quotes)} EGX" if tv_live_ok else "FALLBACK"
 
+hc1, hc2 = st.columns([6, 1])
+with hc1:
+    st.markdown(
+        f'<div class="topbar">'
+        f'<div class="brand">'
+        f'<span class="brand-name">NILE<span class="brand-dot">QUANT</span></span>'
+        f'<span class="brand-sub">EGX &amp; Gold Terminal</span>'
+        f'</div>'
+        f'<div class="status-chip">'
+        f'<span class="dot {dot_cls}"></span>'
+        f'{status_label} &middot; {feed_label} &middot; {now_cairo.strftime("%H:%M EET")}'
+        f'</div>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+with hc2:
+    if st.button("↻ Refresh", use_container_width=True):
+        st.cache_data.clear()
+        st.rerun()
 
-render_header()
-
-tab_market, tab_watch, tab_deep, tab_gold, tab_funds = st.tabs([
-    "📊 السوق والأسهم",
-    "🎯 المراقبة والأهداف",
-    "📈 التحليل الفني",
-    "🥇 رادار الذهب",
-    "💰 صناديق الاستثمار"
+# ---------------------------------------------------------------------------
+# 7. Clean 4-Tab Navigation
+# ---------------------------------------------------------------------------
+tab_market, tab_watch, tab_chart, tab_gold = st.tabs([
+    "Market",
+    "Watchlist",
+    "Chart",
+    "Gold",
 ])
 
-# ================= TAB 1: FULL EGX MARKET SCREENER =================
+# ========================== TAB 1: MARKET ==========================
 with tab_market:
-    @st.fragment(run_every=refresh_sec)
-    def live_market_screener():
+    @st.fragment(run_every=120)
+    def live_market_view():
         quotes, ok = fetch_all_egx_quotes()
         if not ok or not quotes:
-            st.warning("تعذر الاتصال السريع برادار TradingView حالياً — جاري عرض القائمة الاحتياطية في تبويب المراقبة والتحليل الفني.")
+            st.warning("Live TradingView feed unavailable. Try Refresh or inspect Watchlist / Chart tabs.")
             return
 
-        rows = []
-        for q in quotes.values():
-            if q["type"] in ("fund", "etf"):
-                continue
-            rows.append({
+        mdf = pd.DataFrame([
+            {
                 "Ticker": q["code"],
                 "Company": q["company"],
                 "Sector": q["sector"],
-                "Price (EGP)": round(q["close"], 2),
-                "Daily %": round(q["change"], 2),
-                "RSI (14)": q["rsi"],
+                "Price": round(q["close"], 2),
+                "Change %": round(q["change"], 2),
+                "RSI": q["rsi"],
                 "Signal": q["signal"],
-                "Stop Loss": q["stop_loss"],
-                "ATR Target": q["target_price"],
-                "Turnover (M EGP)": round(q["value_traded"] / 1_000_000.0, 2),
-            })
+                "Stop": q["stop_loss"],
+                "Target": q["target_price"],
+                "Value (M)": round(q["value_traded"] / 1_000_000.0, 2),
+            }
+            for q in quotes.values()
+        ])
 
-        mdf = pd.DataFrame(rows)
-        if mdf.empty:
-            st.info("لا توجد بيانات متاحة حالياً.")
-            return
+        avg_chg = float(mdf["Change %"].mean())
+        strong_buys = int((mdf["Signal"] == "STRONG BUY").sum())
+        accumulates = int((mdf["Signal"] == "ACCUMULATE").sum())
+        oversold_cnt = int((mdf["RSI"] < 35).sum())
 
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Total EGX Stocks", f"{len(mdf)}")
-        c2.metric("STRONG BUY", f"{(mdf['Signal'] == 'STRONG BUY').sum()}")
-        c3.metric("ACCUMULATE", f"{(mdf['Signal'] == 'ACCUMULATE').sum()}")
-        c4.metric("Avg Market Move", f"{mdf['Daily %'].mean():+.2f}%")
+        render_kpis([
+            ("Stocks Tracked", f"{len(mdf)}", "EGX live feed", ""),
+            ("Strong Buy", f"{strong_buys}", f"{accumulates} accumulate", "pos"),
+            ("Oversold (RSI < 35)", f"{oversold_cnt}", "Potential bounce setups", "amb"),
+            ("Avg Session Move", f"{avg_chg:+.2f}%", "Equal-weighted", "pos" if avg_chg >= 0 else "neg"),
+        ])
 
-        fc1, fc2, fc3, fc4 = st.columns([2, 2, 2, 1.5])
-        search_q = fc1.text_input("ابحث بالكود أو اسم الشركة", placeholder="مثال: COMI أو Fawry", key="mkt_search")
-        sectors = ["الكل"] + sorted(mdf["Sector"].unique().tolist())
-        sel_sec = fc2.selectbox("القطاع", sectors, key="mkt_sector")
-        sig_filter = fc3.multiselect(
-            "تصفية بالإشارة",
-            options=["STRONG BUY", "ACCUMULATE", "HOLD / NEUTRAL", "REDUCE", "STRONG SELL"],
-            default=[],
-            key="mkt_sig"
+        fc1, fc2, fc3 = st.columns([3.2, 2.2, 1.1])
+        search_q = fc1.text_input("Search", placeholder="Search ticker or company (e.g. COMI, FWRY)...", label_visibility="collapsed")
+        sig_filter = fc2.multiselect(
+            "Signal",
+            options=["STRONG BUY", "ACCUMULATE", "HOLD", "REDUCE", "STRONG SELL"],
+            placeholder="Filter by signal",
+            label_visibility="collapsed",
         )
-        oversold_only = fc4.checkbox("تشبع بيعي (RSI < 35)", value=False, key="mkt_oversold")
+        with fc3:
+            with st.popover("Filters", use_container_width=True):
+                sectors = ["All Sectors"] + sorted(mdf["Sector"].unique().tolist())
+                sel_sec = st.selectbox("Sector", sectors)
+                oversold_only = st.checkbox("Oversold only (RSI < 35)", value=False)
+                min_val = st.number_input("Min turnover (M EGP)", min_value=0.0, value=0.0, step=5.0)
 
         view_df = mdf.copy()
         if search_q.strip():
@@ -824,171 +1083,225 @@ with tab_market:
                 view_df["Ticker"].str.lower().str.contains(sq)
                 | view_df["Company"].str.lower().str.contains(sq)
             ]
-        if sel_sec != "الكل":
-            view_df = view_df[view_df["Sector"] == sel_sec]
         if sig_filter:
             view_df = view_df[view_df["Signal"].isin(sig_filter)]
+        if sel_sec != "All Sectors":
+            view_df = view_df[view_df["Sector"] == sel_sec]
         if oversold_only:
-            view_df = view_df[view_df["RSI (14)"] < 35]
+            view_df = view_df[view_df["RSI"] < 35]
+        if min_val > 0:
+            view_df = view_df[view_df["Value (M)"] >= min_val]
 
-        st.caption(f"المعروض: **{len(view_df)}** سهم مرتب حسب أعلى سيولة (Turnover) — تحديث تلقائي كل دقيقتين عند التفعيل.")
-        st.dataframe(style_market_table(view_df), use_container_width=True, hide_index=True, height=520)
+        st.markdown(f'<div class="section-note">Showing {len(view_df)} stocks sorted by liquidity &middot; auto-refreshes every 2m</div>', unsafe_allow_html=True)
 
-    live_market_screener()
-
-# ================= TAB 2: WATCHLIST & TARGET PRICE ALERTS =================
-with tab_watch:
-    st.markdown("### إدارة قائمة المراقبة وتنبيهات السعر المستهدف")
-    st.caption(
-        "حدد سعر البيع المستهدف (`Target Price`) ونسبة الاقتراب (`Buffer %`). "
-        "بمجرد ما السعر يوصل لـ `Target × (1 - Buffer%)` أو يتجاوزه، رادار الإيميلات هيبعتلك تنبيه فوري."
-    )
-
-    current_items = st.session_state["watchlist_items"]
-    current_tickers = [x["ticker"] for x in current_items if x["ticker"] in all_equity_meta]
-    # Keep any saved ticker even if temporarily missing from live scan
-    merged_options = list(dict.fromkeys([x["ticker"] for x in current_items] + all_ticker_options))
-
-    chosen_tickers = st.multiselect(
-        "اختيار الأسهم المراقبة (من كل أسهم البورصة المصرية):",
-        options=merged_options,
-        default=[x["ticker"] for x in current_items],
-        format_func=lambda t: f"{t.replace('.CA', '')} — {all_equity_meta[t][0]}" if t in all_equity_meta else t,
-        key="wl_picker"
-    )
-
-    existing_map = {x["ticker"]: x for x in current_items}
-    synced_rows = []
-    for t in chosen_tickers:
-        old = existing_map.get(t, {"entry_price": 0.0, "target_price": 0.0, "stop_loss": 0.0, "buffer_pct": 2.0, "alert_enabled": True})
-        q = tv_quotes.get(t)
-        live_px = float(q["close"]) if q else 0.0
-        atr_tgt = float(q["target_price"]) if q else 0.0
-        synced_rows.append({
-            "ticker": t,
-            "live_price": round(live_px, 2),
-            "atr_suggested": round(atr_tgt, 2),
-            "entry_price": float(old["entry_price"]),
-            "target_price": float(old["target_price"]),
-            "stop_loss": float(old["stop_loss"]),
-            "buffer_pct": float(old["buffer_pct"]),
-            "alert_enabled": bool(old["alert_enabled"])
-        })
-
-    if synced_rows:
-        editor_df = pd.DataFrame(synced_rows)
-        edited_df = st.data_editor(
-            editor_df,
-            hide_index=True,
+        display_cols = ["Ticker", "Company", "Price", "Change %", "RSI", "Signal", "Stop", "Target", "Value (M)"]
+        st.dataframe(
+            style_market_table(view_df[display_cols]),
             use_container_width=True,
-            num_rows="fixed",
+            hide_index=True,
+            height=500,
             column_config={
-                "ticker": st.column_config.TextColumn("السهم", disabled=True),
-                "live_price": st.column_config.NumberColumn("السعر الحالي", format="%.2f EGP", disabled=True),
-                "atr_suggested": st.column_config.NumberColumn("هدف ATR المقترح", format="%.2f EGP", disabled=True),
-                "entry_price": st.column_config.NumberColumn("سعر شرائك", min_value=0.0, step=0.1, format="%.2f"),
-                "target_price": st.column_config.NumberColumn("السعر المستهدف", min_value=0.0, step=0.1, format="%.2f"),
-                "stop_loss": st.column_config.NumberColumn("وقف الخسارة", min_value=0.0, step=0.1, format="%.2f"),
-                "buffer_pct": st.column_config.NumberColumn("نسبة الاقتراب %", min_value=0.0, max_value=20.0, step=0.5, format="%.1f"),
-                "alert_enabled": st.column_config.CheckboxColumn("تفعيل التنبيه"),
+                "Ticker": st.column_config.TextColumn("Ticker", width="small"),
+                "Company": st.column_config.TextColumn("Company", width="large"),
+                "Price": st.column_config.NumberColumn("Price (EGP)", format="%.2f"),
+                "Change %": st.column_config.NumberColumn("Daily %", format="%+.2f%%"),
+                "RSI": st.column_config.ProgressColumn("RSI (14)", min_value=0, max_value=100, format="%.1f"),
+                "Signal": st.column_config.TextColumn("Signal", width="small"),
+                "Stop": st.column_config.NumberColumn("Stop Loss", format="%.2f"),
+                "Target": st.column_config.NumberColumn("ATR Target", format="%.2f"),
+                "Value (M)": st.column_config.NumberColumn("Turnover (M)", format="%.2f"),
             },
-            key="wl_editor"
         )
 
-        col_save, col_dl = st.columns([2, 1])
-        new_watchlist_payload = [
-            {
-                "ticker": str(r["ticker"]),
-                "entry_price": float(r["entry_price"] or 0.0),
-                "target_price": float(r["target_price"] or 0.0),
-                "stop_loss": float(r["stop_loss"] or 0.0),
-                "buffer_pct": float(r["buffer_pct"] if pd.notna(r["buffer_pct"]) else 2.0),
-                "alert_enabled": bool(r["alert_enabled"])
-            }
-            for _, r in edited_df.iterrows()
-        ]
+    live_market_view()
 
-        if col_save.button("💾 حفظ الأهداف ومزامنتها مع رادار GitHub", type="primary", use_container_width=True):
-            st.session_state["watchlist_items"] = new_watchlist_payload
-            save_watchlist_local(new_watchlist_payload)
-            ok_sync, msg_sync = sync_watchlist_to_github(new_watchlist_payload)
-            if ok_sync:
-                st.success(msg_sync)
-            else:
-                st.warning(f"تم الحفظ داخل الجلسة الحالية. {msg_sync}")
+# ========================== TAB 2: WATCHLIST ==========================
+with tab_watch:
+    current_items = st.session_state["watchlist_items"]
+    sync_status = "GitHub Sync Active" if GITHUB_TOKEN else "Manual JSON Mode"
 
-        col_dl.download_button(
-            "⬇️ تحميل watchlist.json",
-            data=json.dumps(new_watchlist_payload, ensure_ascii=False, indent=2),
-            file_name="watchlist.json",
-            mime="application/json",
-            use_container_width=True
+    wh1, wh2 = st.columns([4.5, 1.5])
+    wh1.markdown(f'<div class="section-note" style="margin-top:10px;">{len(current_items)} tracked stocks &middot; Hourly radar alerts when price enters target zone &middot; {sync_status}</div>', unsafe_allow_html=True)
+
+    with wh2:
+        manage_open = st.popover("Edit Targets", use_container_width=True)
+
+    with manage_open:
+        st.markdown("**Manage Watchlist & Alert Targets**")
+        merged_options = list(dict.fromkeys([x["ticker"] for x in current_items] + all_ticker_options))
+        chosen_tickers = st.multiselect(
+            "Stocks",
+            options=merged_options,
+            default=[x["ticker"] for x in current_items],
+            format_func=lambda t: f"{t.replace('.CA', '')} — {all_equity_meta[t][0]}" if t in all_equity_meta else t,
+            key="wl_picker",
         )
 
-        with st.expander("نسخ محتوى watchlist.json يدوياً لتحديثه على GitHub"):
-            st.code(json.dumps(new_watchlist_payload, ensure_ascii=False, indent=2), language="json")
+        existing_map = {x["ticker"]: x for x in current_items}
+        synced_rows = []
+        for t in chosen_tickers:
+            old = existing_map.get(t, {"entry_price": 0.0, "target_price": 0.0, "stop_loss": 0.0, "buffer_pct": 2.0, "alert_enabled": True})
+            q = tv_quotes.get(t)
+            synced_rows.append({
+                "ticker": t,
+                "live": round(float(q["close"]), 2) if q else 0.0,
+                "atr_tgt": round(float(q["target_price"]), 2) if q else 0.0,
+                "entry_price": float(old["entry_price"]),
+                "target_price": float(old["target_price"]),
+                "stop_loss": float(old["stop_loss"]),
+                "buffer_pct": float(old["buffer_pct"]),
+                "alert_enabled": bool(old["alert_enabled"]),
+            })
 
-        st.markdown("#### متابعة بصرية لقرب كل سهم من هدفه")
-        for r in new_watchlist_payload:
-            t = r["ticker"]
+        if synced_rows:
+            edited_df = st.data_editor(
+                pd.DataFrame(synced_rows),
+                hide_index=True,
+                use_container_width=True,
+                num_rows="fixed",
+                column_config={
+                    "ticker": st.column_config.TextColumn("Ticker", disabled=True),
+                    "live": st.column_config.NumberColumn("Live", format="%.2f", disabled=True),
+                    "atr_tgt": st.column_config.NumberColumn("ATR Tgt", format="%.2f", disabled=True),
+                    "entry_price": st.column_config.NumberColumn("Entry", min_value=0.0, step=0.1, format="%.2f"),
+                    "target_price": st.column_config.NumberColumn("Target", min_value=0.0, step=0.1, format="%.2f"),
+                    "stop_loss": st.column_config.NumberColumn("Stop", min_value=0.0, step=0.1, format="%.2f"),
+                    "buffer_pct": st.column_config.NumberColumn("Buffer %", min_value=0.0, max_value=20.0, step=0.5, format="%.1f"),
+                    "alert_enabled": st.column_config.CheckboxColumn("Alert"),
+                },
+                key="wl_editor",
+            )
+            new_payload = [
+                {
+                    "ticker": str(r["ticker"]),
+                    "entry_price": float(r["entry_price"] or 0.0),
+                    "target_price": float(r["target_price"] or 0.0),
+                    "stop_loss": float(r["stop_loss"] or 0.0),
+                    "buffer_pct": float(r["buffer_pct"] if pd.notna(r["buffer_pct"]) else 2.0),
+                    "alert_enabled": bool(r["alert_enabled"]),
+                }
+                for _, r in edited_df.iterrows()
+            ]
+            bc1, bc2 = st.columns([2, 1])
+            if bc1.button("Save & Sync", type="primary", use_container_width=True):
+                st.session_state["watchlist_items"] = new_payload
+                save_watchlist_local(new_payload)
+                ok_sync, msg_sync = sync_watchlist_to_github(new_payload)
+                if ok_sync:
+                    st.success(msg_sync)
+                else:
+                    st.warning(msg_sync)
+                st.rerun()
+            bc2.download_button(
+                "JSON",
+                data=json.dumps(new_payload, indent=2),
+                file_name="watchlist.json",
+                mime="application/json",
+                use_container_width=True,
+            )
+
+    # Render Clean Watchlist Cards
+    display_items = st.session_state["watchlist_items"]
+    if not display_items:
+        st.markdown('<div class="empty-state">Your watchlist is empty. Click <strong>Edit Targets</strong> above to add stocks.</div>', unsafe_allow_html=True)
+    else:
+        for item in display_items:
+            t = item["ticker"]
             code = t.replace(".CA", "")
             q = tv_quotes.get(t)
             if not q:
-                st.markdown(f"<div class='glass-card'><strong>{code}</strong> — لا توجد بيانات سعرية حالية.</div>", unsafe_allow_html=True)
+                st.markdown(
+                    f'<div class="wl-card">'
+                    f'<div><div class="wl-ticker">{html.escape(code)}</div><div class="wl-company">Quote unavailable</div></div>'
+                    f'<div class="wl-price">—</div><div class="wl-meta">—</div><div class="wl-meta">Waiting for live feed</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
                 continue
 
             px = q["close"]
             chg = q["change"]
+            chg_cls = "pos" if chg > 0 else ("neg" if chg < 0 else "")
             sig = q["signal"]
-            entry = r["entry_price"]
-            tgt = r["target_price"]
-            buf = r["buffer_pct"]
-            trigger_px = tgt * (1.0 - buf / 100.0) if tgt > 0 else 0.0
+            b_cls = signal_badge_class(sig)
+            rsi_txt = f"{q['rsi']:.1f}" if pd.notna(q["rsi"]) else "—"
+            entry = item["entry_price"]
+            tgt = item["target_price"]
+            buf = item["buffer_pct"]
 
-            cc1, cc2, cc3, cc4 = st.columns([1.8, 1.2, 1.2, 1.6])
-            cc1.markdown(f"**{code}** · {q['company'][:26]}<br><span style='color:#94A3B8; font-size:0.8rem;'>Signal: <b>{sig}</b> | RSI: {q['rsi'] if pd.notna(q['rsi']) else '—'}</span>", unsafe_allow_html=True)
-            cc2.metric("Live Price", f"{px:.2f} EGP", f"{chg:+.2f}%")
             if entry > 0:
-                pnl_pct = ((px - entry) / entry) * 100.0
-                cc3.metric("P&L vs Entry", f"{pnl_pct:+.2f}%", f"Entry {entry:.2f}")
+                pnl = ((px - entry) / entry) * 100.0
+                p_cls = "pos" if pnl >= 0 else "neg"
+                pnl_html = f'<div class="wl-price {p_cls}">{pnl:+.2f}%</div><div class="wl-meta">Entry {entry:.2f}</div>'
             else:
-                cc3.metric("ATR Target", f"{q['target_price']:.2f}", f"SL {q['stop_loss']:.2f}")
+                pnl_html = f'<div class="wl-price" style="font-size:0.94rem;color:#A1A1AA;">{q["target_price"]:.2f}</div><div class="wl-meta">ATR Stop {q["stop_loss"]:.2f}</div>'
 
             if tgt > 0:
-                base_px = entry if (0 < entry < tgt) else px * 0.85
-                ratio = (px - base_px) / max(tgt - base_px, 0.01)
-                ratio_clamped = max(0.0, min(1.0, float(ratio)))
+                trigger_px = tgt * (1.0 - buf / 100.0)
+                base_px = entry if (0 < entry < tgt) else tgt * 0.85
+                pct = max(0.0, min(100.0, ((px - base_px) / max(tgt - base_px, 0.01)) * 100.0))
                 if px >= tgt:
-                    lbl = f"✅ تم الوصول للهدف ({tgt:.2f})"
+                    status_lbl = "TARGET HIT"
+                    status_cls = "pos"
+                    bar_color = "#10B981"
                 elif px >= trigger_px:
-                    lbl = f"🔔 دخل نطاق التنبيه ({trigger_px:.2f} – {tgt:.2f})"
+                    status_lbl = f"IN ZONE (≥ {trigger_px:.2f})"
+                    status_cls = "amb"
+                    bar_color = "#F59E0B"
                 else:
                     rem = ((tgt - px) / tgt) * 100.0
-                    lbl = f"متبقي {rem:.1f}% على الهدف ({tgt:.2f})"
-                cc4.write(lbl)
-                cc4.progress(ratio_clamped)
+                    status_lbl = f"{rem:.1f}% to target"
+                    status_cls = ""
+                    bar_color = "#3B82F6"
+                prog_html = (
+                    f'<div class="prog-label">'
+                    f'<span class="{status_cls}">{status_lbl}</span>'
+                    f'<span>Tgt {tgt:.2f}</span>'
+                    f'</div>'
+                    f'<div class="prog-track"><div class="prog-fill" style="width:{pct:.1f}%;background:{bar_color};"></div></div>'
+                )
             else:
-                cc4.info("حدد Target Price لتفعيل شريط التقدم")
-    else:
-        st.info("اختر سهماً واحداً على الأقل من القائمة أعلاه.")
+                prog_html = '<div class="wl-meta">No target set &middot; click Edit Targets</div>'
 
-# ================= TAB 3: TECHNICAL DEEP-DIVE =================
-with tab_deep:
-    st.markdown("### التحليل الفني التفصيلي والشارت التفاعلي")
+            alert_dot = "" if item["alert_enabled"] else ' <span class="badge b-neut">MUTED</span>'
+            st.markdown(
+                f'<div class="wl-card">'
+                f'<div>'
+                f'<div class="wl-ticker">{html.escape(code)} <span class="badge {b_cls}">{html.escape(sig)}</span>{alert_dot}</div>'
+                f'<div class="wl-company">{html.escape(q["company"])}</div>'
+                f'</div>'
+                f'<div>'
+                f'<div class="wl-price">{px:.2f} <span style="font-size:0.72rem;color:#71717A;">EGP</span></div>'
+                f'<div class="wl-meta"><span class="{chg_cls}">{chg:+.2f}%</span> &middot; RSI {rsi_txt}</div>'
+                f'</div>'
+                f'<div>{pnl_html}</div>'
+                f'<div>{prog_html}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+# ========================== TAB 3: CHART ==========================
+with tab_chart:
     wl_first = [x["ticker"] for x in st.session_state["watchlist_items"]]
     dd_options = list(dict.fromkeys(wl_first + all_ticker_options))
 
-    dc1, dc2 = st.columns([3, 1.5])
-    selected_ticker = dc1.selectbox(
-        "اختر السهم للتحليل:",
+    cc1, cc2 = st.columns([3.5, 1.5])
+    selected_ticker = cc1.selectbox(
+        "Ticker",
         options=dd_options,
         format_func=lambda t: f"{t.replace('.CA', '')} — {all_equity_meta[t][0]}" if t in all_equity_meta else t,
-        key="dd_ticker"
+        label_visibility="collapsed",
+        key="chart_ticker",
     )
-    period_map = {"3 شهور": "3mo", "6 شهور": "6mo", "سنة": "1y", "سنتين": "2y"}
-    period_label = dc2.select_slider("الفترة الزمنية", options=list(period_map.keys()), value="6 شهور", key="dd_period")
+    period_choice = cc2.segmented_control(
+        "Range",
+        options=["3mo", "6mo", "1y", "2y"],
+        default="6mo",
+        label_visibility="collapsed",
+        key="chart_range",
+    ) or "6mo"
 
-    df_raw = fetch_history_with_live(selected_ticker, period=period_map[period_label], tv_quote=tv_quotes.get(selected_ticker))
+    df_raw = fetch_history_with_live(selected_ticker, period=period_choice, tv_quote=tv_quotes.get(selected_ticker))
     if df_raw is not None and len(df_raw) >= 50:
         df_ind = calculate_indicators(df_raw)
         decision, score, reasons, sl, tp = generate_detailed_signal(df_ind)
@@ -996,69 +1309,59 @@ with tab_deep:
         prev = df_ind.iloc[-2]
         tv_q = tv_quotes.get(selected_ticker)
         pct_chg = tv_q["change"] if tv_q else ((float(latest["Close"]) - float(prev["Close"])) / float(prev["Close"])) * 100.0
+        rsi_val = float(latest["RSI"]) if pd.notna(latest["RSI"]) else np.nan
+        sig_cls = "pos" if decision in ("STRONG BUY", "ACCUMULATE") else ("neg" if decision in ("REDUCE", "STRONG SELL") else "")
 
-        m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Last Price (EGP)", f"{float(latest['Close']):.2f}", f"{pct_chg:+.2f}%")
-        m2.metric("Signal", decision)
-        m3.metric("RSI (14)", f"{float(latest['RSI']):.1f}" if pd.notna(latest["RSI"]) else "—")
-        m4.metric("ATR Stop Loss", f"{sl:.2f}")
-        m5.metric("ATR Target", f"{tp:.2f}")
+        render_kpis(
+            [
+                ("Price (EGP)", f"{float(latest['Close']):.2f}", f"{pct_chg:+.2f}% today", "pos" if pct_chg >= 0 else "neg"),
+                ("Signal", decision, f"Score {score:+d}", sig_cls),
+                ("RSI (14)", f"{rsi_val:.1f}" if pd.notna(rsi_val) else "—", "Oversold < 30 · Overbought > 70", ""),
+                ("Stop Loss", f"{sl:.2f}", "1.5x ATR below", "neg"),
+                ("ATR Target", f"{tp:.2f}", "3.0x ATR above", "blu"),
+            ],
+            cols=5,
+        )
 
-        st.markdown("#### تفسير القرار الفني")
+        chips = []
         for tag, txt in reasons:
-            cls = "pill-bull" if tag == "BULLISH" else ("pill-bear" if tag == "BEARISH" else "pill-neut")
-            st.markdown(f"<div class='signal-row'><span class='pill {cls}'>{tag}</span><span>{txt}</span></div>", unsafe_allow_html=True)
+            b_cls = "b-buy" if tag == "BULLISH" else ("b-sell" if tag == "BEARISH" else "b-neut")
+            chips.append(f'<span class="factor-chip"><span class="badge {b_cls}">{tag}</span>{html.escape(txt)}</span>')
+        st.markdown(f'<div class="chip-wrap">{"".join(chips)}</div>', unsafe_allow_html=True)
 
-        fig = make_subplots(
-            rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.06,
-            subplot_titles=(f"{selected_ticker.replace('.CA','')} — Price, SMA 20/50 & Bollinger Bands", "RSI (14)"),
-            row_heights=[0.72, 0.28]
+        fig = build_candlestick_fig(
+            df_ind,
+            f"{selected_ticker.replace('.CA', '')} · {period_choice.upper()} · Candles / SMA 20 & 50 / BB / RSI",
+            up_color="#10B981",
+            show_bb=True,
         )
-        fig.add_trace(go.Candlestick(
-            x=df_ind.index, open=df_ind["Open"], high=df_ind["High"],
-            low=df_ind["Low"], close=df_ind["Close"], name="OHLC",
-            increasing_line_color="#10B981", decreasing_line_color="#EF4444"
-        ), row=1, col=1)
-        fig.add_trace(go.Scatter(x=df_ind.index, y=df_ind["SMA20"], line=dict(color="#3B82F6", width=1.6), name="SMA 20"), row=1, col=1)
-        fig.add_trace(go.Scatter(x=df_ind.index, y=df_ind["SMA50"], line=dict(color="#F59E0B", width=1.6), name="SMA 50"), row=1, col=1)
-        fig.add_trace(go.Scatter(x=df_ind.index, y=df_ind["BB_Upper"], line=dict(color="rgba(148,163,184,0.35)", width=1, dash="dot"), name="BB Upper"), row=1, col=1)
-        fig.add_trace(go.Scatter(x=df_ind.index, y=df_ind["BB_Lower"], line=dict(color="rgba(148,163,184,0.35)", width=1, dash="dot"), name="BB Lower"), row=1, col=1)
-        fig.add_trace(go.Scatter(x=df_ind.index, y=df_ind["RSI"], line=dict(color="#60A5FA", width=1.8), name="RSI 14"), row=2, col=1)
-        fig.add_hline(y=70, line_dash="dot", line_color="#EF4444", row=2, col=1)
-        fig.add_hline(y=30, line_dash="dot", line_color="#10B981", row=2, col=1)
-
-        fig.update_layout(
-            height=620,
-            paper_bgcolor="#0F172A",
-            plot_bgcolor="#0F172A",
-            font=dict(family="Inter, Cairo, sans-serif", color="#94A3B8", size=12),
-            xaxis_rangeslider_visible=False,
-            margin=dict(l=16, r=16, t=42, b=16),
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
-        )
-        fig.update_xaxes(gridcolor="#1E293B", zeroline=False)
-        fig.update_yaxes(gridcolor="#1E293B", zeroline=False)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
     else:
-        st.warning("البيانات التاريخية غير كافية على Yahoo Finance لهذا السهم، اعتمد على قراءة مؤشرات TradingView في تبويب السوق.")
+        st.info("Insufficient Yahoo Finance history for this ticker. Use the Market tab for TradingView live metrics.")
 
-# ================= TAB 4: EGYPT GOLD RADAR =================
+# ========================== TAB 4: GOLD ==========================
 with tab_gold:
-    st.markdown("### 🥇 رادار الذهب في مصر (العالمي + السعر العادل + فجوة الصاغة)")
     gold_df_raw = fetch_history_with_live("GC=F", period="6mo", tv_quote=None)
     auto_usd_egp, fx_series, fx_ok = fetch_fx_usdegp()
 
-    if not fx_ok:
-        st.warning("تعذر جلب سعر صرف الدولار تلقائياً الآن — يمكنك إدخاله يدوياً بالأسفل.")
+    gh1, gh2, gh3 = st.columns([3.2, 1.5, 1.3])
+    chart_mode = gh1.segmented_control(
+        "Unit",
+        options=["XAU/USD ($)", "21K Fair (EGP/g)"],
+        default="XAU/USD ($)",
+        label_visibility="collapsed",
+        key="gold_mode",
+    ) or "XAU/USD ($)"
 
-    gc1, gc2, gc3 = st.columns(3)
-    usd_egp_input = gc1.number_input("سعر الدولار الرسمي (USD/EGP)", min_value=1.0, value=round(auto_usd_egp, 2), step=0.1, format="%.2f")
-    sagha_21_input = gc2.number_input("سعر جرام 21 في الصاغة الآن (اختياري)", min_value=0.0, value=0.0, step=10.0, format="%.0f", help="أدخل سعر الصاغة المحلي الفعلي لحساب دولار الصاغة ونسبة الفجوة بدقة")
-    workmanship_egp = gc3.number_input("المصنعية (جنيه/جرام)", min_value=0.0, value=120.0, step=10.0, format="%.0f")
+    with gh2:
+        with st.popover("Sagha Calculator", use_container_width=True):
+            usd_egp_input = st.number_input("Official USD/EGP", min_value=1.0, value=round(auto_usd_egp, 2), step=0.1, format="%.2f")
+            sagha_21_input = st.number_input("Local 21K Sagha (EGP/g)", min_value=0.0, value=0.0, step=10.0, format="%.0f")
+            workmanship_egp = st.number_input("Workmanship (EGP/g)", min_value=0.0, value=120.0, step=10.0, format="%.0f")
 
     if gold_df_raw is not None and len(gold_df_raw) >= 50:
         gdf = calculate_indicators(gold_df_raw)
-        g_decision, g_tech_score, g_reasons, g_sl, g_tp = generate_detailed_signal(gdf)
+        g_decision, g_tech_score, g_reasons, _, _ = generate_detailed_signal(gdf)
         xau_usd = float(gdf["Close"].iloc[-1])
         xau_prev = float(gdf["Close"].iloc[-2])
         xau_chg = ((xau_usd - xau_prev) / xau_prev) * 100.0
@@ -1068,53 +1371,51 @@ with tab_gold:
         fair_21k = fair_24k * (21.0 / 24.0)
         fair_18k = fair_24k * (18.0 / 24.0)
 
-        km1, km2, km3, km4, km5 = st.columns(5)
-        km1.metric("XAU/USD (Ounce)", f"${xau_usd:,.2f}", f"{xau_chg:+.2f}%")
-        km2.metric("Fair 24K (EGP/g)", f"{fair_24k:,.0f}")
-        km3.metric("Fair 21K (EGP/g)", f"{fair_21k:,.0f}")
-        km4.metric("Fair 18K (EGP/g)", f"{fair_18k:,.0f}")
-        km5.metric("Gold RSI (14)", f"{g_rsi:.1f}")
-
         gap_score = 0
-        final_note = ""
+        gap_note = f"USD/EGP {usd_egp_input:.2f}" + ("" if fx_ok else " (fallback)")
         if sagha_21_input > 0:
             implied_usd = ((sagha_21_input / (21.0 / 24.0)) * 31.1034768) / xau_usd
             gap_pct = ((implied_usd - usd_egp_input) / usd_egp_input) * 100.0
-            breakeven_21 = sagha_21_input + workmanship_egp
-
-            sg1, sg2, sg3 = st.columns(3)
-            sg1.metric("دولار الصاغة الضمني", f"{implied_usd:.2f} EGP")
-            sg2.metric("فجوة التسعير (Premium/Discount)", f"{gap_pct:+.2f}%")
-            sg3.metric("نقطة التعادل بالمصنعية (21K)", f"{breakeven_21:,.0f} EGP")
-
+            breakeven = sagha_21_input + workmanship_egp
+            gap_note = f"Implied USD {implied_usd:.2f} · Gap {gap_pct:+.2f}% · Breakeven {breakeven:,.0f} EGP"
             if gap_pct <= 1.0:
                 gap_score = 2
-                final_note = f"السعر المحلي قريب جداً من السعر العادل ({gap_pct:+.2f}%) — ممتاز للشراء التدريجي."
-            elif gap_pct <= 3.0:
-                gap_score = 0
-                final_note = f"فجوة تسعير طبيعية في الصاغة ({gap_pct:+.2f}%)."
-            else:
+            elif gap_pct > 3.0:
                 gap_score = -2
-                final_note = f"تحذير: الذهب المحلي مسعّر بأعلى من السعر العادل بنسبة {gap_pct:+.2f}%."
 
-        total_gold_score = g_tech_score + gap_score
-        if total_gold_score >= 3:
-            verdict_cls, verdict_txt = "verdict-buy", "فرصة شراء تدريجي (DCA / BUY)"
-        elif total_gold_score >= -1:
-            verdict_cls, verdict_txt = "verdict-warn", "مراقبة / احتفاظ (HOLD / WAIT)"
+        total_score = g_tech_score + gap_score
+        if total_score >= 3:
+            v_badge, v_label = "b-buy", "DCA / BUY ZONE"
+        elif total_score >= -1:
+            v_badge, v_label = "b-warn", "HOLD / WAIT"
         else:
-            verdict_cls, verdict_txt = "verdict-sell", "حذر — تشبع شرائي أو تسعير مرتفع (CAUTION / REDUCE)"
+            v_badge, v_label = "b-sell", "CAUTION / OVERHEATED"
 
-        st.markdown(
-            f"<div class='verdict-box {verdict_cls}'><strong>تقييم الذهب الحالي: {verdict_txt}</strong> "
-            f"(Score: {total_gold_score:+d} = Technical {g_tech_score:+d} + Sagha Gap {gap_score:+d})"
-            f"{'<br>' + final_note if final_note else ''}</div>",
-            unsafe_allow_html=True
+        with gh3:
+            st.markdown(
+                f'<div style="text-align:right;padding-top:6px;"><span class="badge {v_badge}" style="font-size:0.7rem;padding:5px 11px;">{v_label}</span></div>',
+                unsafe_allow_html=True,
+            )
+
+        render_kpis(
+            [
+                ("XAU / USD", f"${xau_usd:,.2f}", f"{xau_chg:+.2f}% today", "pos" if xau_chg >= 0 else "neg"),
+                ("Fair 24K", f"{fair_24k:,.0f}", "EGP / gram", "amb"),
+                ("Fair 21K", f"{fair_21k:,.0f}", "EGP / gram", "amb"),
+                ("Fair 18K", f"{fair_18k:,.0f}", f"RSI {g_rsi:.1f}", ""),
+            ]
         )
 
-        chart_mode = st.radio("عرض الشارت:", ["XAU/USD ($)", "السعر العادل لعيار 21 (EGP/g)"], horizontal=True)
+        st.markdown(
+            f'<div class="verdict-strip">'
+            f'<div class="verdict-text"><strong>Score {total_score:+d}</strong> &nbsp;&middot;&nbsp; Tech {g_tech_score:+d} &nbsp;&middot;&nbsp; Sagha {gap_score:+d}</div>'
+            f'<div class="verdict-text" style="color:#A1A1AA;font-family:\'JetBrains Mono\',monospace;font-size:0.76rem;">{html.escape(gap_note)}</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
         plot_df = gdf.copy()
-        if chart_mode == "السعر العادل لعيار 21 (EGP/g)":
+        if chart_mode == "21K Fair (EGP/g)":
             if fx_series is not None and not fx_series.empty:
                 aligned_fx = fx_series.reindex(plot_df.index, method="ffill").bfill()
                 factor = (aligned_fx / 31.1034768) * (21.0 / 24.0)
@@ -1122,139 +1423,17 @@ with tab_gold:
                 factor = (usd_egp_input / 31.1034768) * (21.0 / 24.0)
             for col in ("Open", "High", "Low", "Close", "SMA20", "SMA50"):
                 plot_df[col] = plot_df[col] * factor
-            y_title = "21K Fair Value (EGP/g)"
+            g_title = "Egypt Gold 21K Fair Value (EGP/g) · RSI 14"
         else:
-            y_title = "XAU/USD ($)"
+            g_title = "XAU/USD Spot Futures ($) · RSI 14"
 
-        gfig = make_subplots(
-            rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.06,
-            subplot_titles=(y_title, "Gold RSI (14)"), row_heights=[0.72, 0.28]
-        )
-        gfig.add_trace(go.Candlestick(
-            x=plot_df.index, open=plot_df["Open"], high=plot_df["High"],
-            low=plot_df["Low"], close=plot_df["Close"], name="Gold",
-            increasing_line_color="#FACC15", decreasing_line_color="#EF4444"
-        ), row=1, col=1)
-        gfig.add_trace(go.Scatter(x=plot_df.index, y=plot_df["SMA20"], line=dict(color="#3B82F6", width=1.6), name="SMA 20"), row=1, col=1)
-        gfig.add_trace(go.Scatter(x=plot_df.index, y=plot_df["SMA50"], line=dict(color="#A855F7", width=1.6), name="SMA 50"), row=1, col=1)
-        gfig.add_trace(go.Scatter(x=plot_df.index, y=plot_df["RSI"], line=dict(color="#FACC15", width=1.8), name="RSI 14"), row=2, col=1)
-        gfig.add_hline(y=70, line_dash="dot", line_color="#EF4444", row=2, col=1)
-        gfig.add_hline(y=30, line_dash="dot", line_color="#10B981", row=2, col=1)
-        gfig.update_layout(
-            height=560, paper_bgcolor="#0F172A", plot_bgcolor="#0F172A",
-            font=dict(color="#94A3B8"), xaxis_rangeslider_visible=False,
-            margin=dict(l=16, r=16, t=40, b=16),
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
-        )
-        gfig.update_xaxes(gridcolor="#1E293B")
-        gfig.update_yaxes(gridcolor="#1E293B")
-        st.plotly_chart(gfig, use_container_width=True)
+        gfig = build_candlestick_fig(plot_df, g_title, up_color="#F59E0B", show_bb=False)
+        st.plotly_chart(gfig, use_container_width=True, config={"displayModeBar": False})
 
-        st.markdown("#### العوامل الفنية للذهب")
+        chips = []
         for tag, txt in g_reasons:
-            cls = "pill-bull" if tag == "BULLISH" else ("pill-bear" if tag == "BEARISH" else "pill-neut")
-            st.markdown(f"<div class='signal-row'><span class='pill {cls}'>{tag}</span><span>{txt}</span></div>", unsafe_allow_html=True)
-
-        st.info(
-            "**عوامل أساسية راجعها قبل شراء الذهب الفعلي:** قرارات الفائدة الأمريكية (Fed) ومؤشر الدولار (DXY)، "
-            "قرارات البنك المركزي المصري وسعر الصرف، وحجم المصنعية والسبريد بين سعر الشراء والبيع في الصاغة."
-        )
+            b_cls = "b-buy" if tag == "BULLISH" else ("b-sell" if tag == "BEARISH" else "b-neut")
+            chips.append(f'<span class="factor-chip"><span class="badge {b_cls}">{tag}</span>{html.escape(txt)}</span>')
+        st.markdown(f'<div class="chip-wrap">{"".join(chips)}</div>', unsafe_allow_html=True)
     else:
-        st.error("تعذر جلب بيانات الذهب العالمية (`GC=F`) مؤقتاً — حاول الضغط على Force Refresh.")
-
-# ================= TAB 5: MUTUAL FUNDS & LISTED ETFs =================
-with tab_funds:
-    st.markdown("### 💰 متتبع صناديق الاستثمار والـ ETFs")
-
-    # Part A: Listed ETFs / Funds pulled live from TradingView Egypt
-    listed_funds = [q for q in tv_quotes.values() if q["type"] in ("fund", "etf")]
-    if listed_funds:
-        st.markdown("#### 1. الصناديق والـ ETFs المقيدة بالبورصة (بيانات حية من TradingView)")
-        lf_df = pd.DataFrame([{
-            "Ticker": q["code"],
-            "Company": q["company"],
-            "Type": q["type"].upper(),
-            "Price (EGP)": round(q["close"], 2),
-            "Daily %": round(q["change"], 2),
-            "RSI (14)": q["rsi"],
-            "Signal": q["signal"],
-            "Stop Loss": q["stop_loss"],
-            "ATR Target": q["target_price"],
-            "Turnover (M EGP)": round(q["value_traded"] / 1_000_000.0, 2)
-        } for q in listed_funds])
-        st.dataframe(style_market_table(lf_df), use_container_width=True, hide_index=True)
-
-    # Part B: Unlisted Bank / Brokerage Mutual Funds Tracker
-    st.markdown("#### 2. صناديق الاستثمار النقدية والتراكمية وصناديق الذهب (حاسبة العائد)")
-    st.caption(
-        "الصناديق غير المقيدة في البورصة (مثل الصناديق النقدية اليومية في البنوك وتطبيقات التداول) "
-        "لا يتوفر لها API مجاني لحظي — أدخل قيمتك المستثمرة والعائد السنوي من تطبيقك لحساب أرباحك اليومية والشهرية والسنوية تلقائياً."
-    )
-
-    funds_df = pd.DataFrame(st.session_state["funds_items"])
-    edited_funds = st.data_editor(
-        funds_df,
-        num_rows="dynamic",
-        use_container_width=True,
-        column_config={
-            "name": st.column_config.TextColumn("اسم الصندوق"),
-            "category": st.column_config.SelectboxColumn(
-                "النوع",
-                options=["Money Market", "Fixed Income", "Gold Fund", "Equity Fund", "Islamic Fund"]
-            ),
-            "invested_egp": st.column_config.NumberColumn("المبلغ المستثمر (EGP)", min_value=0.0, step=1000.0, format="%.0f"),
-            "nav": st.column_config.NumberColumn("سعر الوثيقة (اختياري)", min_value=0.0, step=0.1, format="%.2f"),
-            "annual_yield_pct": st.column_config.NumberColumn("العائد السنوي %", min_value=0.0, max_value=150.0, step=0.5, format="%.2f"),
-        },
-        key="funds_editor"
-    )
-
-    if st.button("💾 حفظ الصناديق", key="save_funds_btn"):
-        clean_funds = []
-        for _, r in edited_funds.iterrows():
-            if str(r.get("name") or "").strip():
-                clean_funds.append({
-                    "name": str(r["name"]).strip(),
-                    "category": str(r.get("category") or "Money Market"),
-                    "invested_egp": float(r.get("invested_egp") or 0.0),
-                    "nav": float(r.get("nav") or 0.0),
-                    "annual_yield_pct": float(r.get("annual_yield_pct") or 0.0),
-                })
-        st.session_state["funds_items"] = clean_funds
-        save_funds(clean_funds)
-        st.success("تم حفظ قائمة الصناديق.")
-
-    calc_rows = []
-    for _, r in edited_funds.iterrows():
-        amt = float(r.get("invested_egp") or 0.0)
-        apr = float(r.get("annual_yield_pct") or 0.0)
-        if amt <= 0:
-            continue
-        yearly_gain = amt * (apr / 100.0)
-        calc_rows.append({
-            "الصندوق": str(r.get("name")),
-            "المستثمر (EGP)": round(amt, 0),
-            "العائد اليومي (EGP)": round(yearly_gain / 365.0, 2),
-            "العائد الشهري (EGP)": round(yearly_gain / 12.0, 2),
-            "العائد السنوي (EGP)": round(yearly_gain, 2),
-        })
-
-    if calc_rows:
-        cdf = pd.DataFrame(calc_rows)
-        fm1, fm2, fm3, fm4 = st.columns(4)
-        fm1.metric("إجمالي المستثمر", f"{cdf['المستثمر (EGP)'].sum():,.0f} EGP")
-        fm2.metric("العائد اليومي التقديري", f"{cdf['العائد اليومي (EGP)'].sum():,.2f} EGP")
-        fm3.metric("العائد الشهري التقديري", f"{cdf['العائد الشهري (EGP)'].sum():,.2f} EGP")
-        fm4.metric("العائد السنوي التقديري", f"{cdf['العائد السنوي (EGP)'].sum():,.0f} EGP")
-        st.dataframe(cdf, use_container_width=True, hide_index=True)
-
-        ffig = go.Figure(data=[
-            go.Bar(x=cdf["الصندوق"], y=cdf["العائد الشهري (EGP)"], marker_color="#3B82F6", name="Monthly Est. (EGP)")
-        ])
-        ffig.update_layout(
-            height=300, paper_bgcolor="#0F172A", plot_bgcolor="#0F172A",
-            font=dict(color="#94A3B8"), margin=dict(l=16, r=16, t=28, b=16)
-        )
-        st.plotly_chart(ffig, use_container_width=True)
-    else:
-        st.info("أدخل مبلغاً أكبر من 0 في عمود 'المبلغ المستثمر' لحساب العوائد التقديرية.")
+        st.error("Unable to load gold futures (GC=F). Click Refresh to retry.")
