@@ -18,7 +18,7 @@
   {
     "ticker": "RAYA.CA",
     "entry_price": 0.0,
-    "target_price": 0.0,
+    "target_price": 6.4,
     "stop_loss": 0.0,
     "buffer_pct": 2.0,
     "alert_enabled": true
